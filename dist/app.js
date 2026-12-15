@@ -17,7 +17,7 @@ viewer.addEventListener('click',e=>{
 });
 const money=v=>'¥'+v.toLocaleString('zh-CN',{maximumFractionDigits:2});
 let p=initial(),historyList=[],page=0,day=0,filter='全部',memoryOnly=false,toastTimer;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved){p=fixLegacySunset(saved.p);historyList=saved.historyList}}catch{memoryOnly=true}
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved){p=upgradePlan(saved.p);historyList=saved.historyList;for(const h of historyList)upgradePlan(h.data)}}catch{memoryOnly=true}
 function toast(s){if(dialog.open){dialog.querySelector('[role=status]').textContent=s;return}$('#toast').textContent=s;$('#toast').className='show';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').className='',3000)}
 function change(label,fn){
  const old=structuredClone(p);fn();
@@ -41,7 +41,7 @@ const summary=i=>{
  const diff=list.map(e=>e.name).join()!==original.map(e=>e.name).join();
  const first=list[0];
  const text=list.slice(0,2).map(e=>e.name).join(' · ')||'自由安排';
- return {name:diff&&p.short[i]===route[i]?text:p.short[i],title:diff&&p.titles[i]===titles[i]?text:p.titles[i],pic:diff&&first?.pic>=0?first.pic:i};
+ return {name:diff&&p.short[i]===route[i]?text:p.short[i],title:diff&&p.titles[i]===titles[i]?text:p.titles[i],pic:diff&&first?.pic>=0?first.pic:dayPhotos[i]};
 };
 const baseline=initial();
 const stay=i=>p.hotels[stayIndex[i]]?.name;
@@ -53,7 +53,7 @@ function render(){
  $('.tools').innerHTML=btn('history','版本记录','history','history')+btn('settings','编辑行程','pencil-line','primary');
  $('#banner').innerHTML=`<div class="kicker"><span>🇲🇾</span> SABAH, MALAYSIA</div>
  <h1>马来西亚 · 沙巴之旅</h1>
- <div class="stats">${icon('calendar-days')}${dateAt(p,0).slice(0,4)}年${cn(0)} – ${dateAt(p,6).slice(0,4)!==p.date.slice(0,4)?dateAt(p,6).slice(0,4)+'年':''}${cn(6)}<i></i>${icon('users-round')}2 人<i></i>7 天 5 晚</div>
+ <div class="stats">${icon('calendar-days')}${dateAt(p,0).slice(0,4)}年${cn(0)} – ${dateAt(p,returnDay).slice(0,4)!==p.date.slice(0,4)?dateAt(p,returnDay).slice(0,4)+'年':''}${cn(returnDay)}<i></i>${icon('users-round')}2 人<i></i>8 天 6 晚</div>
  <div class="journey">上海 ${icon('plane',17)} 亚庇 <b></b> 昆达山 <b></b> 亚庇 ${icon('plane',17)} 上海</div>`;
  const staleCount=overview();
  $('#alert').innerHTML=(memoryOnly?'<p class="notice">当前仅临时保存，请在版本记录中导出备份。</p>':'')+(staleCount?btn('nav:4',staleCount+' 项预订与新计划有差异，请核对原订单','triangle-alert','notice'):'');
@@ -63,24 +63,24 @@ function render(){
 function daily(){
  const rows=eventsFor(p,day),hill=day===2||day===3;
  const overlap=rows.some((e,i)=>rows.slice(0,i).some(a=>a.end>e.start));
- const ride=hill?travel(1):rows.some(a=>a.type==='野生动物')?'小团接送':day===6?'返程':travel(0);
+ const ride=hill?travel(1):rows.some(a=>a.type==='野生动物')?'小团接送':day===returnDay?'返程':travel(0);
  const warnings=[];
  if(rows.some(a=>a.type==='山地雨林')&&!hill)warnings.push('当日未安排山区交通，请核对来回接驳。');
  if(hill&&rows.some(a=>['海岛沙滩','日落海岸','野生动物'].includes(a.type)))warnings.push('山区与海滨相距较远，建议分两天游玩。');
- if(day===5&&rows.some(a=>a.type==='海岛沙滩'))warnings.push('今晚要去机场，请预留返程余量。');
+ if(day===airportDay&&rows.some(a=>a.type==='海岛沙滩'))warnings.push('今晚要去机场，请预留返程余量。');
  if(hill&&p.mode[1]===1&&rows.some(a=>a.spot===2))warnings.push('巴士可能无法中途停靠，请确认纳巴鲁市集接驳或删去这一站。');
  return `<div class="layout"><aside class="paper"><div class="flex"><h2>行程总览</h2>${btn('all','查看全部','list','sub')}</div>
  <div class="daylist">${p.short.map((s,i)=>`<div class="day ${day===i?'chosen':''}" data-action="day:${i}" >${img(summary(i).pic,summary(i).name)}<button class="dayText" aria-pressed="${day===i}"><small><strong>DAY ${i+1}</strong> ${md(i)} ${week(i)}</small><b>${esc(summary(i).name)}</b></button>${icon('chevron-right',17)}</div>`).join('')}</div></aside>
  <article class="paper">
  <div class="flex"><div class="eyebrow">${dayNo(day)}<i></i>${cn(day)} ${week(day)}</div>${btn('rename','编辑当天','pencil','sub')}</div>
  <div class="heading"><h2>${esc(summary(day).title)}</h2><span class="pace">${icon('leaf',15)}${overlap||rows.length>7?'偏紧':rows.length>4&&day!==0?'适中':'轻松'}</span></div>
- <div class="details">${btn('nav:2',ride,hill?'car':day===6?'plane':'car')}${btn('nav:2',stay(day)||(day===5?'夜间前往机场':'回到上海'),day<5?'bed-double':'moon')}</div>
+ <div class="details">${btn('nav:2',ride,hill?'car':day===returnDay?'plane':'car')}${btn('nav:2',stay(day)||(day===airportDay?'夜间前往机场':'回到上海'),stay(day)?'bed-double':'moon')}</div>
  ${warnings.map(w=>'<div class="notice">'+w+'</div>').join('')}
  ${overlap?'<div class="notice">活动时段重叠，请调整时间或删减一项。</div>':''}
  ${hill?'<p class="hint">'+modes[1][p.mode[1]][2]+'</p>':''}
  <div class="timeline">${rows.map(e=>{
  let transport=['up','down'].includes(e.id)?travel(1):['pickup','drop'].includes(e.id)?travel(0):'';
- let hotel=['pickup','mount','resort','checkout','morning','nap','breakfast','lazy'].includes(e.id)?stay(day===5?4:e.id==='morning'?2:day):'';
+ let hotel=['pickup','mount','resort','checkout','morning','nap','breakfast','lazy','slow','pool'].includes(e.id)?stay(e.id==='checkout'?day-1:e.id==='morning'?2:day):'';
  const ic=transport?'car':kinds[e.type];
  return `<div class="event" data-action="event:${e.id}"><time>${e.start}<small>${e.end}</small></time><span class="node ${ic}">${icon(ic,20)}</span><div class="body"><h3><button class="eventText">${esc(e.name)}</button></h3><p>${esc([transport,hotel,e.note].filter(Boolean).join(' · '))}</p></div>${e.pic>=0?img(e.pic,e.name):''}<span class="edit">${icon('pencil',16)}</span></div>`
  }).join('')}</div>
@@ -178,18 +178,20 @@ function orderForm(id){
 function showHistory(){
  modal('版本记录','<p>每次保存都会保留修改前的方案，最多 25 次。备份包含预订信息，请妥善保管。</p><div class="filters">'+btn('export','导出当前方案','download','outline')+btn('import','导入备份','upload','outline')+'</div>'+
  historyList.map((h,i)=>`<div class="line"><div><b>${esc(h.label)}前</b><p>${esc(h.time)} · ${money(total(h.data))}</p></div>${btn('restore:'+i,'恢复','rotate-ccw','sub')}</div>`).join('')+
- '<div class="line"><b>原始七日方案</b>'+btn('restore:base','恢复','rotate-ccw','sub')+'</div>');
+ '<div class="line"><b>原始八日方案</b>'+btn('restore:base','恢复','rotate-ccw','sub')+'</div>');
 }
-function restore(data){
- modal('应用这个版本？','<p>'+esc(data.date)+' 出发，预计 '+money(total(data))+'。当前版本将保留在版本记录中。</p>',()=>change('切换方案',()=>{p=fixLegacySunset(structuredClone(data));day=page=0}),'应用方案');
+function restore(saved){
+ const data=upgradePlan(structuredClone(saved));
+ modal('应用这个版本？','<p>'+esc(data.date)+' 出发，预计 '+money(total(data))+'。当前版本将保留在版本记录中。</p>',()=>change('切换方案',()=>{p=data;day=page=0}),'应用方案');
 }
 function validPlan(x){
  const str=v=>typeof v==='string'&&v.length<=1000,num=v=>Number.isFinite(v)&&v>=0&&v<1e8,idx=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;
  const arr=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
- if(!x||x.schema!==1||!/^20\d\d-\d\d-\d\d$/.test(x.date)||x.date!==dateAt(x,0)||!num(x.limit)||!arr(x.titles,7,str)||!arr(x.short,7,str)||!arr(x.hotels,3,h=>str(h.name)&&num(h.cost))||!arr(x.mode,2,m=>idx(m,3))||!arr(x.fares,2,num)||!Array.isArray(x.checks)||!x.checks.every(i=>idx(i,8)))return false;
+ const days=x?.schema===1?7:titles.length;
+ if(!x||![1,2].includes(x.schema)||!/^20\d\d-\d\d-\d\d$/.test(x.date)||x.date!==dateAt(x,0)||!num(x.limit)||!arr(x.titles,days,str)||!arr(x.short,days,str)||!arr(x.hotels,3,h=>str(h.name)&&num(h.cost))||!arr(x.mode,2,m=>idx(m,3))||!arr(x.fares,2,num)||!Array.isArray(x.checks)||!x.checks.every(i=>idx(i,8)))return false;
  const safe=a=>str(a.id)&&/^[a-z][a-z0-9]{0,32}$/.test(a.id)&&!(a.id in Object.prototype)&&str(a.name)&&num(a.cost);
  const clock=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
- if(!Array.isArray(x.events)||!x.events.every(a=>safe(a)&&idx(a.day,7)&&Object.hasOwn(kinds,a.type)&&str(a.note)&&clock(a.start)&&clock(a.end)&&a.start<a.end&&idx(a.pic+1,10)&&(a.spot===undefined||idx(a.spot,spots.length)))||!Array.isArray(x.extra)||!x.extra.every(safe))return false;
+ if(!Array.isArray(x.events)||!x.events.every(a=>safe(a)&&idx(a.day,days)&&Object.hasOwn(kinds,a.type)&&str(a.note)&&clock(a.start)&&clock(a.end)&&a.start<a.end&&idx(a.pic+1,10)&&(a.spot===undefined||idx(a.spot,spots.length)))||!Array.isArray(x.extra)||!x.extra.every(safe))return false;
  const ids=[...x.events,...x.extra].map(a=>a.id).concat(['h0','h1','h2','m0','m1']);
  return new Set(ids).size===ids.length&&x.orders&&typeof x.orders==='object'&&Object.entries(x.orders).every(([id,o])=>ids.includes(id)&&num(o.paid)&&str(o.status)&&str(o.ref)&&str(o.note)&&str(o.stamp)&&Array.isArray(JSON.parse(o.stamp)));
 }
@@ -208,8 +210,8 @@ document.addEventListener('click',e=>{
  case 'close':return dialog.close();
  case 'nav':page=i;dialog.close();render();window.scrollTo(0,0);return;
  case 'day':page=0;day=i;dialog.close();render();$('.chosen').scrollIntoView({block:'nearest',inline:'center'});return;
- case 'all':return modal('七天行程总览',p.titles.map((t,d)=>`<button type="button" class="overview" data-action="day:${d}"><b>D${d+1} · ${cn(d)} · ${esc(summary(d).title)}</b><p>${eventsFor(p,d).map(a=>esc(a.name)).join(' / ')||'自由安排'}</p><small>${esc(stay(d)||'无住宿')}</small></button>`).join(''));
- case 'settings':return modal('编辑行程',field('出发日 · 自动顺延七天','date',p.date,'date')+field('两人预算上限（元）','limit',p.limit,'number')+'<p>上海往返亚庇，7 天 5 晚。调整日期会同步更新每天的安排、住宿日期和入境提醒，保留实际预订供核对。</p><div class="filters">'+btn('nav:1','调整景点','compass','outline')+btn('nav:2','住宿与交通','car','outline')+'</div>',v=>change('修改旅行设置',()=>{if(p.date!==v.date)p.checks=p.checks.filter(a=>![1,4,5,7].includes(a));p.date=v.date;p.limit=+v.limit}));
+ case 'all':return modal('八天行程总览',p.titles.map((t,d)=>`<button type="button" class="overview" data-action="day:${d}"><b>D${d+1} · ${cn(d)} · ${esc(summary(d).title)}</b><p>${eventsFor(p,d).map(a=>esc(a.name)).join(' / ')||'自由安排'}</p><small>${esc(stay(d)||'无住宿')}</small></button>`).join(''));
+ case 'settings':return modal('编辑行程',field('出发日 · 自动排满八天','date',p.date,'date')+field('两人预算上限（元）','limit',p.limit,'number')+'<p>上海往返亚庇，8 天 6 晚，最后一夜搭凌晨航班。调整日期会同步更新每天的安排、住宿日期和入境提醒，保留实际预订供核对。</p><div class="filters">'+btn('nav:1','调整景点','compass','outline')+btn('nav:2','住宿与交通','car','outline')+'</div>',v=>change('修改旅行设置',()=>{if(p.date!==v.date)p.checks=p.checks.filter(a=>![1,4,5,7].includes(a));p.date=v.date;p.limit=+v.limit}));
  case 'rename':return modal('编辑当天',field('当日主题','title',summary(day).title)+field('总览简称','short',summary(day).name)+'<p>点击时间线上的活动可以修改日期、时间和费用。</p>',v=>change('更新当日主题',()=>{p.titles[day]=v.title;p.short[day]=v.short}));
  case 'filter':filter=x;return render();
  case 'spot':{const chosen=p.events.filter(e=>e.spot===i);return chosen.length?modal(spots[i][0],chosen.map(e=>btn('event:'+e.id,cn(e.day)+' · '+e.start+' 调整','pencil','line')).join('')+btn('more:'+i,'另加一次','plus','outline')):editEvent(attraction(i,uid()))}
