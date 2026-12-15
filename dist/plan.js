@@ -34,6 +34,22 @@ function attraction(i,id='s'+i){
 function eventRow(id,day,start,end,name,type,note,cost=0,pic=-1){
  return {id,day,start,end,name,type,note,cost,pic};
 }
+function freeDaySunset(){
+ return {...attraction(1,'sunset2'),day:5,note:'自由日再看一次日落。若已看够晚霞，也可以留在酒店休息。'};
+}
+function fixLegacySunset(plan){
+ // 旧版第二次日落沿用了景点库的默认日期。仅迁移原样保留的重复项。
+ const legacy=attraction(1,'sunset2');
+ const second=plan.events.find(e=>e.id===legacy.id);
+ if(!second||plan.orders[legacy.id]||!Object.keys(legacy).every(k=>second[k]===legacy[k]))return plan;
+ const first=plan.events.find(e=>e.id==='s1');
+ if(first?.spot===legacy.spot&&first.day===legacy.day&&first.start===legacy.start&&first.end===legacy.end){
+  const replacement=freeDaySunset();
+  if(!plan.events.some(e=>e.spot===legacy.spot&&e.day===replacement.day))Object.assign(second,replacement);
+  else plan.events=plan.events.filter(e=>e!==second);
+ }
+ return plan;
+}
 function initial(){
  const e=eventRow,s=attraction;
  return {schema:1,date:'2027-02-07',limit:20000,titles:[...titles],short:[...route],
@@ -54,7 +70,7 @@ function initial(){
  e('down',3,'13:00','16:00','返回亚庇海滨','交通','取行李、午饭后下山，预留堵车时间。'),
  e('resort',3,'16:00','19:00','入住度假酒店','住宿','泳池放松，傍晚去海边散步。',0,8),
  e('lazy',4,'09:00','12:00','自然醒，酒店慢早餐','自由活动','上午留给泳池和沙滩。中午简单吃一点再出门。',0,8),s(6),
- e('checkout',5,'09:00','12:00','睡个懒觉，退房寄存行李','自由活动','留作天气备用日。先确认行李寄存和淋浴安排。',0,8),s(7),s(1,'sunset2'),
+ e('checkout',5,'09:00','12:00','睡个懒觉，退房寄存行李','自由活动','留作天气备用日。先确认行李寄存和淋浴安排。',0,8),s(7),freeDaySunset(),
  e('last',5,'19:00','20:30','最后一顿海鲜晚餐','餐饮','取行李前留一点时间散步。'),
  e('drop',5,'21:30','22:00','取行李，前往亚庇机场','交通','次日凌晨起飞，今晚到机场办理值机。'),
  e('back',6,'00:50','05:20','亚庇飞往上海浦东','交通','春秋航空 9C8594 · BKI 至 PVG，参考时刻，待核实。',3500,6),

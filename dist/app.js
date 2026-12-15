@@ -17,7 +17,7 @@ viewer.addEventListener('click',e=>{
 });
 const money=v=>'¥'+v.toLocaleString('zh-CN',{maximumFractionDigits:2});
 let p=initial(),historyList=[],page=0,day=0,filter='全部',memoryOnly=false,toastTimer;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved){p=saved.p;historyList=saved.historyList}}catch{memoryOnly=true}
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved){p=fixLegacySunset(saved.p);historyList=saved.historyList}}catch{memoryOnly=true}
 function toast(s){if(dialog.open){dialog.querySelector('[role=status]').textContent=s;return}$('#toast').textContent=s;$('#toast').className='show';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').className='',3000)}
 function change(label,fn){
  const old=structuredClone(p);fn();
@@ -181,7 +181,7 @@ function showHistory(){
  '<div class="line"><b>原始七日方案</b>'+btn('restore:base','恢复','rotate-ccw','sub')+'</div>');
 }
 function restore(data){
- modal('应用这个版本？','<p>'+esc(data.date)+' 出发，预计 '+money(total(data))+'。当前版本将保留在版本记录中。</p>',()=>change('切换方案',()=>{p=structuredClone(data);day=page=0}),'应用方案');
+ modal('应用这个版本？','<p>'+esc(data.date)+' 出发，预计 '+money(total(data))+'。当前版本将保留在版本记录中。</p>',()=>change('切换方案',()=>{p=fixLegacySunset(structuredClone(data));day=page=0}),'应用方案');
 }
 function validPlan(x){
  const str=v=>typeof v==='string'&&v.length<=1000,num=v=>Number.isFinite(v)&&v>=0&&v<1e8,idx=(v,n)=>Number.isInteger(v)&&v>=0&&v<n;

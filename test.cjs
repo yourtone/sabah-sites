@@ -39,6 +39,16 @@ assert.match(get('#dialogtitle').textContent,/调整活动/);
 click('close');
 get('.day:nth-child(2) .dayText').click();
 assert.match(get('.chosen').textContent,/DAY 2/);
+function checkSunsets(){
+ for(const d of [1,5]){
+  click('day:'+d);
+  const sunsets=[...doc.querySelectorAll('.event')].filter(row=>row.querySelector('h3').textContent==='丹绒亚路海滩');
+  assert.equal(sunsets.length,1);
+  assert.equal(sunsets[0].querySelector('time').textContent,'17:0019:00');
+  assert.doesNotMatch(text(),/时段重叠/);
+ }
+}
+checkSunsets();
 click('nav:1');checkPreview('.card img');
 click('nav:2');checkPreview('.card img');
 get('.card img').click();get('#viewer').click();assert.ok(!get('#viewer').open);
@@ -61,6 +71,13 @@ const data=state();assert.ok(w.validPlan(JSON.parse(JSON.stringify(data))));
 assert.ok(!w.validPlan({...data,events:[{id:'bad'}]}));
 click('history');click('restore:0');save();assert.equal(state().events.length,data.events.length-1);
 click('history');click('restore:base');save();click('nav:4');assert.match(text(),/18,750/);
+const legacy=state();
+const second=legacy.events.find(e=>e.id==='sunset2');
+Object.assign(second,w.attraction(1,'sunset2'));
+w.restore(legacy);save();checkSunsets();
+assert.deepEqual(state().events.filter(e=>e.spot===1).map(e=>e.day),[1,5]);
+second.note='手动备注';
+assert.deepEqual(w.fixLegacySunset(structuredClone(legacy)),legacy);
 assert.equal(errors.length,0);
 console.log('Passed: 7 days, 5 tabs, totals, booking review, date rollover, MDAC, hotel, transport, attractions, conflicts, JSON, history.');
 dom.window.close();
