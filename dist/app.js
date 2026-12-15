@@ -3,7 +3,18 @@ const $=q=>document.querySelector(q), dialog=$('dialog'), key='sabah-planner-v1'
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const icon=(n,size=18)=>n?'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><'+icons[n]+'</svg>':'';
 const btn=(act,label,ic='',cls='plain')=>`<button type="button" class="${cls}" data-action="${act}" aria-label="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></button>`;
-const img=(n,cls='')=>`<img class="${cls}" src="assets/${n}.webp" alt="">`;
+const img=(n,label)=>`<button type="button" class="thumbnail" data-action="photo" aria-haspopup="dialog" aria-label="查看大图 · ${esc(label)}"><img src="assets/${n}.webp" alt="${esc(label)}"></button>`;
+const viewer=$('#viewer');
+function previewPhoto(thumb){
+ const target=viewer.querySelector('img');
+ target.src=thumb.src;
+ target.alt=thumb.alt;
+ $('#photoTitle').textContent=thumb.alt+' · AI 示意图';
+ viewer.showModal();
+}
+viewer.addEventListener('click',e=>{
+ if(e.target===viewer||e.target.closest('button'))viewer.close();
+});
 const money=v=>'¥'+v.toLocaleString('zh-CN',{maximumFractionDigits:2});
 let p=initial(),historyList=[],page=0,day=0,filter='全部',memoryOnly=false,toastTimer;
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved){p=saved.p;historyList=saved.historyList}}catch{memoryOnly=true}
@@ -59,7 +70,7 @@ function daily(){
  if(day===5&&rows.some(a=>a.type==='海岛沙滩'))warnings.push('今晚要去机场，请预留返程余量。');
  if(hill&&p.mode[1]===1&&rows.some(a=>a.spot===2))warnings.push('巴士可能无法中途停靠，请确认纳巴鲁市集接驳或删去这一站。');
  return `<div class="layout"><aside class="paper"><div class="flex"><h2>行程总览</h2>${btn('all','查看全部','list','sub')}</div>
- <div class="daylist">${p.short.map((s,i)=>`<button class="day ${day===i?'chosen':''}" data-action="day:${i}" aria-pressed="${day===i}">${img(summary(i).pic)}<div><small><strong>DAY ${i+1}</strong> ${md(i)} ${week(i)}</small><b>${esc(summary(i).name)}</b></div>${icon('chevron-right',17)}</button>`).join('')}</div></aside>
+ <div class="daylist">${p.short.map((s,i)=>`<div class="day ${day===i?'chosen':''}" data-action="day:${i}" >${img(summary(i).pic,summary(i).name)}<button class="dayText" aria-pressed="${day===i}"><small><strong>DAY ${i+1}</strong> ${md(i)} ${week(i)}</small><b>${esc(summary(i).name)}</b></button>${icon('chevron-right',17)}</div>`).join('')}</div></aside>
  <article class="paper">
  <div class="flex"><div class="eyebrow">${dayNo(day)}<i></i>${cn(day)} ${week(day)}</div>${btn('rename','编辑当天','pencil','sub')}</div>
  <div class="heading"><h2>${esc(summary(day).title)}</h2><span class="pace">${icon('leaf',15)}${overlap||rows.length>7?'偏紧':rows.length>4&&day!==0?'适中':'轻松'}</span></div>
@@ -71,7 +82,7 @@ function daily(){
  let transport=['up','down'].includes(e.id)?travel(1):['pickup','drop'].includes(e.id)?travel(0):'';
  let hotel=['pickup','mount','resort','checkout','morning','nap','breakfast','lazy'].includes(e.id)?stay(day===5?4:e.id==='morning'?2:day):'';
  const ic=transport?'car':kinds[e.type];
- return `<button class="event" data-action="event:${e.id}"><time>${e.start}<small>${e.end}</small></time><span class="node ${ic}">${icon(ic,20)}</span><div class="body"><h3>${esc(e.name)}</h3><p>${esc([transport,hotel,e.note].filter(Boolean).join(' · '))}</p></div>${e.pic>=0?img(e.pic):''}<span class="edit">${icon('pencil',16)}</span></button>`
+ return `<div class="event" data-action="event:${e.id}"><time>${e.start}<small>${e.end}</small></time><span class="node ${ic}">${icon(ic,20)}</span><div class="body"><h3><button class="eventText">${esc(e.name)}</button></h3><p>${esc([transport,hotel,e.note].filter(Boolean).join(' · '))}</p></div>${e.pic>=0?img(e.pic,e.name):''}<span class="edit">${icon('pencil',16)}</span></div>`
  }).join('')}</div>
  ${btn('add','添加活动','plus','dashed')}
  <div class="flex bottom"><span>当天项目小计（含当晚房费）</span><b>${money(rows.reduce((a,e)=>a+e.cost,0)+(p.hotels[stayIndex[day]]?.cost||0))}</b></div>
@@ -83,12 +94,12 @@ function explore(){
  '<div class="filters">'+['全部',...new Set(spots.map(s=>s[1]))].map(s=>btn('filter:'+s,s,'',s===filter?'picked':'')).join('')+'</div><div class="cards">'+
  spots.map(([name,type,pic,note,cost],i)=>{
  const chosen=p.events.filter(e=>e.spot===i);
- return filter!=='全部'&&filter!==type?'':`<section class="paper card">${img(pic)}<div>${tag(type)}<h3>${name}</h3><p>${note}</p><div class="flex"><small>${chosen.length?chosen.map(e=>'D'+(e.day+1)).join('、')+' 已安排':money(cost)+' / 两人'}</small>${btn('spot:'+i,chosen.length?'调整安排':'加入行程',chosen.length?'pencil':'plus','sub')}</div></div></section>`
+ return filter!=='全部'&&filter!==type?'':`<section class="paper card">${img(pic,name)}<div>${tag(type)}<h3>${name}</h3><p>${note}</p><div class="flex"><small>${chosen.length?chosen.map(e=>'D'+(e.day+1)).join('、')+' 已安排':money(cost)+' / 两人'}</small>${btn('spot:'+i,chosen.length?'调整安排':'加入行程',chosen.length?'pencil':'plus','sub')}</div></div></section>`
  }).join('')+'</div><p class="hint">海岛开放及活动受天气影响，出发前查看 '+link('https://sabahparks.org.my/tunku-abdul-rahman-park','沙巴公园官方信息')+'。山打根和远海岛屿暂留作备选，避免把长途转场塞进返程日。</p>';
 }
 function lodging(){
  return header('住宿推荐','每段选择一家酒店，两人住一间。房价为规划估算，可按实际订单修改。')+
- '<div class="cards">'+hotels.map((g,i)=>`<section class="card paper">${img([7,3,8][i])}<div><div class="flex"><h3>${areas[i]}</h3>${tag(nights[i]+' 晚')}</div>
+ '<div class="cards">'+hotels.map((g,i)=>`<section class="card paper">${img([7,3,8][i],areas[i])}<div><div class="flex"><h3>${areas[i]}</h3>${tag(nights[i]+' 晚')}</div>
  <p>${md(starts[i])} 入住 · ${md(starts[i]+nights[i])} 退房</p><h3>${esc(p.hotels[i].name)}</h3><p>${g.find(h=>h[0]===p.hotels[i].name)?.[2]||'自选住宿，确认位置与接送安排。'}</p>
  <div class="flex"><b>${money(p.hotels[i].cost)} / 晚</b>${btn('hotel:'+i,'更换住宿','bed-double','sub')}</div></div></section>`).join('')+'</div>'+
  header('交通方式对比','机场及市区以叫车为主，山区建议包车。海岛船费、红树林接送随活动单独计算。')+
@@ -193,6 +204,7 @@ document.addEventListener('click',e=>{
  const action=e.target.closest('[data-action]')?.dataset.action;if(!action)return;
  const [op,x,y]=action.split(':'),i=+x,j=+y;
  switch(op){
+ case 'photo':return previewPhoto(e.target.closest('.thumbnail').querySelector('img'));
  case 'close':return dialog.close();
  case 'nav':page=i;dialog.close();render();window.scrollTo(0,0);return;
  case 'day':page=0;day=i;dialog.close();render();$('.chosen').scrollIntoView({block:'nearest',inline:'center'});return;
